@@ -1,4 +1,3 @@
-require('dotenv').config();
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
@@ -12,13 +11,21 @@ const db = require('./database');
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'plagishield-ai-secret-super-key-98765';
 
-// Read Gemini API key from environment variable loaded from .env
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+// Read Gemini API key from api-key.txt in the root directory
+const apiKeyPath = path.join(__dirname, 'api-key.txt');
+let GEMINI_API_KEY = '';
 
-if (GEMINI_API_KEY) {
-  console.log('Gemini API key loaded successfully from environment variables (.env)');
-} else {
-  console.warn('Warning: GEMINI_API_KEY environment variable is not defined.');
+try {
+  if (fs.existsSync(apiKeyPath)) {
+    GEMINI_API_KEY = fs.readFileSync(apiKeyPath, 'utf8').trim();
+    console.log('Gemini API key loaded successfully from api-key.txt');
+  } else {
+    console.warn('api-key.txt not found in root. Will fall back to environment variable GEMINI_API_KEY.');
+    GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+  }
+} catch (err) {
+  console.error('Error reading api-key.txt:', err);
+  GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 }
 
 // Initialize Gemini Client if key is available
