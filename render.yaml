@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: plagishield-ai
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PORT
+        value: 10000
+    # Note: SQLite database is written to ./data/database.sqlite.
+    # To persist data across restarts on Render (Free tier has ephemeral storage),
+    # you can upgrade to a Paid instance and uncomment the disk configuration below:
+    # disk:
+    #   name: plagishield-db-disk
+    #   mountPath: /opt/render/project/src/data
+    #   sizeGB: 1

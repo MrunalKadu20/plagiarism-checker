@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PlagiShield AI - Plagiarism Checker</title>
+  
+  <!-- Tailwind CSS v4 CDN -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- jsPDF and jsPDF-AutoTable CDN for client-side PDF Report Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- PDF.js and Mammoth.js CDN for client-side document reading -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      font-family: 'Outfit', sans-serif;
+    }
+    
+    /* Custom Micro-Animations */
+    @keyframes heartPulse {
+      0%, 100% { 
+        transform: scale(1); 
+      }
+      50% { 
+        transform: scale(1.3); 
+        color: #f43f5e;
+        filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.6));
+      }
+    }
+    .animate-heart {
+      display: inline-block;
+      animation: heartPulse 1.4s infinite ease-in-out;
+    }
+
+    @keyframes scanLine {
+      0% { top: 0%; opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+    .scan-line {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(to right, transparent, #a855f7, #ec4899, #a855f7, transparent);
+      animation: scanLine 2.5s infinite linear;
+    }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.1);
+      border-radius: 4px;
+    }
+    .dark ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    /* Glassmorphism Classes */
+    .glass-card {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col transition-colors duration-300 bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 text-slate-800 dark:from-slate-950 dark:via-purple-950 dark:to-slate-900 dark:text-slate-100">
+
+  <!-- Main Container -->
+  <main class="flex-grow flex flex-col max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8">
+    
+    <!-- HEADER -->
+    <header class="flex justify-between items-center mb-6 md:mb-8 pb-4 border-b border-slate-200 dark:border-white/10">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 md:h-12 md:w-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center shadow-lg shadow-purple-500/20">
+          <i class="fa-solid fa-shield-halved text-white text-xl md:text-2xl"></i>
+        </div>
+        <div>
+          <span class="text-xl md:text-2xl font-black bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent tracking-tight">
+            PlagiShield AI
+          </span>
+          <span class="block text-xxs md:text-xs font-semibold tracking-wider uppercase opacity-60">Plagiarism Detector</span>
+        </div>
+      </div>
+      
+      <!-- Actions Header -->
+      <div class="flex items-center gap-3">
+        <!-- Theme Toggle -->
+        <button id="themeToggle" class="h-10 w-10 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-sm flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/10 transition-all cursor-pointer text-slate-600 dark:text-slate-300" title="Toggle Theme">
+          <i class="fa-solid fa-moon text-lg dark:hidden"></i>
+          <i class="fa-solid fa-sun text-lg hidden dark:block"></i>
+        </button>
+        
+        <!-- User Info & Logout (Hidden when logged out) -->
+        <div id="userInfoHeader" class="hidden flex items-center gap-3">
+          <div class="hidden md:flex flex-col text-right">
+            <span class="text-xs font-semibold opacity-60">Signed in as</span>
+            <span id="headerUserName" class="text-sm font-bold bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent">User</span>
+          </div>
+          <button id="logoutBtn" class="h-10 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500 text-rose-600 hover:text-white border border-rose-500/20 shadow-sm flex items-center gap-2 transition-all cursor-pointer font-medium text-sm">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hidden sm:inline">Logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENT WRAPPER -->
+    <div id="contentArea" class="flex-grow flex flex-col justify-center">
+      
+      <!-- AUTHENTICATION PANELS (LOGIN & REGISTER) -->
+      <div id="authContainer" class="max-w-md w-full mx-auto py-8">
+        
+        <!-- Login Form -->
+        <div id="loginCard" class="glass-card bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-3xl p-6 md:p-8 shadow-xl shadow-purple-500/5">
+          <h2 class="text-2xl font-extrabold mb-2 bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent">Welcome Back</h2>
+          <p class="text-sm opacity-60 mb-6">Sign in to check documents and view your scan history</p>
+          
+          <div id="loginError" class="hidden mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-sm font-medium"></div>
+
+          <form id="loginForm" class="space-y-4">
+            <div>
+              <label for="loginEmail" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Email Address</label>
+              <div class="relative">
+                <i class="fa-regular fa-envelope absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+                <input type="email" id="loginEmail" required class="w-full pl-11 pr-4 py-3 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="yourname@gmail.com">
+              </div>
+            </div>
+            
+            <div>
+              <label for="loginPassword" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Password</label>
+              <div class="relative">
+                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+                <input type="password" id="loginPassword" required class="w-full pl-11 pr-4 py-3 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="••••••••">
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 mt-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/35 active:scale-98 transition-all cursor-pointer text-sm">
+              Sign In <i class="fa-solid fa-arrow-right-to-bracket ml-1.5"></i>
+            </button>
+          </form>
+
+          <div class="mt-6 text-center text-sm opacity-80">
+            Don't have an account? 
+            <button id="showRegisterBtn" class="font-bold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer">Create Account</button>
+          </div>
+        </div>
+
+        <!-- Register Form (Hidden by default) -->
+        <div id="registerCard" class="hidden glass-card bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-3xl p-6 md:p-8 shadow-xl shadow-purple-500/5">
+          <h2 class="text-2xl font-extrabold mb-2 bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent">Create Account</h2>
+          <p class="text-sm opacity-60 mb-6">Register to scan your documents for plagiarism</p>
+          
+          <div id="registerError" class="hidden mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-sm font-medium"></div>
+
+          <form id="registerForm" class="space-y-4">
+            <div>
+              <label for="registerName" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Full Name</label>
+              <div class="relative">
+                <i class="fa-regular fa-user absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+                <input type="text" id="registerName" required class="w-full pl-11 pr-4 py-3 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="John Doe">
+              </div>
+            </div>
+
+            <div>
+              <label for="registerEmail" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Email Address</label>
+              <div class="relative">
+                <i class="fa-regular fa-envelope absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+                <input type="email" id="registerEmail" required class="w-full pl-11 pr-4 py-3 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="john.doe@gmail.com">
+              </div>
+            </div>
+            
+            <div>
+              <label for="registerPassword" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Password</label>
+              <div class="relative">
+                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+                <input type="password" id="registerPassword" required class="w-full pl-11 pr-4 py-3 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="•••••••• (Min 6 chars)">
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 mt-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/35 active:scale-98 transition-all cursor-pointer text-sm">
+              Register <i class="fa-solid fa-user-plus ml-1.5"></i>
+            </button>
+          </form>
+
+          <div class="mt-6 text-center text-sm opacity-80">
+            Already have an account? 
+            <button id="showLoginBtn" class="font-bold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer">Sign In</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- DASHBOARD (Hidden by default, shown when logged in) -->
+      <div id="dashboardArea" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- LEFT: Scanning & Result Display (8 cols) -->
+        <div class="lg:col-span-8 space-y-6">
+          
+          <!-- Plagiarism Checker Input -->
+          <div class="glass-card bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-lg shadow-purple-500/5">
+            <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+              <i class="fa-solid fa-file-signature text-purple-500"></i>
+              Scan Document for Plagiarism
+            </h2>
+            
+            <div id="scanError" class="hidden mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-sm font-medium"></div>
+
+            <div class="space-y-4">
+              <!-- Drag & Drop / File Input -->
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-2">Upload document file (.txt, .pdf, .docx supported)</label>
+                <div id="dropZone" class="border-2 border-dashed border-slate-300 dark:border-white/10 rounded-2xl p-6 text-center hover:border-purple-500 dark:hover:border-purple-400 transition-all cursor-pointer relative overflow-hidden group">
+                  <input type="file" id="fileInput" accept=".txt,.pdf,.docx" class="hidden">
+                  <i class="fa-solid fa-cloud-arrow-up text-3xl opacity-40 group-hover:scale-110 group-hover:opacity-75 transition-all text-purple-500 mb-2.5"></i>
+                  <p class="text-sm font-semibold opacity-80" id="uploadInstructions">Drag and drop file here, or click to browse</p>
+                  <p class="text-xs opacity-50 mt-1">Accepts .txt, .pdf, or .docx files</p>
+                </div>
+              </div>
+
+              <!-- OR Text Area Input -->
+              <div>
+                <div class="flex justify-between items-center mb-2">
+                  <label for="textInput" class="block text-xs font-bold uppercase tracking-wider opacity-70">Or paste text content directly</label>
+                  <span id="charCounter" class="text-xs opacity-50">0 characters</span>
+                </div>
+                <textarea id="textInput" rows="6" class="w-full px-4 py-3 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm placeholder:opacity-50" placeholder="Type or paste the text content you want to inspect..."></textarea>
+              </div>
+
+              <!-- Run Scan Button -->
+              <div class="flex justify-end">
+                <button id="scanBtn" class="px-6 py-3.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-2xl shadow-lg shadow-purple-500/20 active:scale-98 hover:shadow-purple-500/30 transition-all cursor-pointer text-sm flex items-center gap-2">
+                  <i class="fa-solid fa-circle-nodes"></i>
+                  Inspect Originality
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCAN LOADING PANEL -->
+          <div id="scanLoading" class="hidden glass-card bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-3xl p-12 shadow-lg shadow-purple-500/5 flex flex-col items-center justify-center relative overflow-hidden">
+            <!-- Simulated Animated scan line -->
+            <div class="scan-line"></div>
+            
+            <div class="relative flex items-center justify-center h-24 w-24 mb-6">
+              <!-- Spinning outer circle -->
+              <div class="absolute inset-0 rounded-full border-4 border-t-purple-500 border-r-pink-500 border-b-transparent border-l-transparent animate-spin duration-1000"></div>
+              <!-- Pulsing inner check icon -->
+              <i class="fa-solid fa-brain text-4xl text-purple-400 animate-pulse"></i>
+            </div>
+            <h3 class="text-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent">AI Analyzing Originality...</h3>
+            <p class="text-sm opacity-60 mt-1 max-w-xs text-center">Checking sentences and parsing structure using Gemini 2.5 Flash</p>
+          </div>
+
+          <!-- RESULTS CARD -->
+          <div id="resultsCard" class="hidden glass-card bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-3xl p-6 shadow-lg shadow-purple-500/5 space-y-6">
+            
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+              <div>
+                <h3 class="text-xl font-bold">Analysis Verdict: 
+                  <span id="resultVerdict" class="font-extrabold uppercase tracking-tight">Clean</span>
+                </h3>
+                <p id="resultFileName" class="text-xs opacity-60 mt-0.5"><i class="fa-solid fa-file-lines mr-1"></i>document.txt</p>
+              </div>
+              <button id="openReportModalBtn" class="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-xl shadow-md active:scale-98 transition-all cursor-pointer text-sm flex items-center gap-2">
+                <i class="fa-regular fa-file-pdf"></i>
+                Generate PDF Report
+              </button>
+            </div>
+
+            <!-- Stats & Circle Meter -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              
+              <!-- Circle Progress Gauge (SVG) (5 cols) -->
+              <div class="md:col-span-5 flex flex-col items-center justify-center">
+                <div class="relative h-44 w-44">
+                  <!-- Circular Gauge SVG -->
+                  <svg class="h-full w-full transform -rotate-90" viewBox="0 0 100 100">
+                    <!-- Background circle -->
+                    <circle cx="50" cy="50" r="40" stroke="currentColor" stroke-width="8" fill="transparent" class="text-slate-200 dark:text-white/5" />
+                    <!-- Progress circle -->
+                    <circle id="gaugeProgressCircle" cx="50" cy="50" r="40" stroke="url(#gaugeGradient)" stroke-width="8" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" class="transition-all duration-1000 ease-out" />
+                    
+                    <!-- Gradients definition inside SVG -->
+                    <defs>
+                      <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#a855f7" />
+                        <stop offset="100%" stop-color="#ec4899" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  
+                  <!-- Inside circle text -->
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span id="gaugePlagiarismText" class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent">0%</span>
+                    <span class="text-xxs font-bold uppercase tracking-wider opacity-60">Plagiarism</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Stats Breakdowns (7 cols) -->
+              <div class="md:col-span-7 space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                  <div class="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/10">
+                    <span class="block text-xxs font-bold uppercase tracking-wider text-emerald-500">Originality Score</span>
+                    <span id="statOriginality" class="text-2xl font-black text-emerald-500">100%</span>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-purple-500/5 border border-purple-500/10">
+                    <span class="block text-xxs font-bold uppercase tracking-wider text-purple-500">Plagiarism Score</span>
+                    <span id="statPlagiarism" class="text-2xl font-black bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent">0%</span>
+                  </div>
+                </div>
+                
+                <div class="p-4 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5">
+                  <span class="block text-xxs font-bold uppercase tracking-wider opacity-60 mb-1">AI Executive Summary</span>
+                  <p id="resultSummary" class="text-sm opacity-90 leading-relaxed">No duplicate content or similarities found. The text matches normal originality standards.</p>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Detailed breakdown -->
+            <div class="space-y-4 pt-4 border-t border-slate-200 dark:border-white/10">
+              <h4 class="text-md font-bold uppercase tracking-wider opacity-85">AI Investigation Narrative</h4>
+              <p id="resultDetailedAnalysis" class="text-sm opacity-75 leading-relaxed bg-slate-50 dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-200/50 dark:border-white/5">
+                No matching phrases detected.
+              </p>
+            </div>
+
+            <!-- Sources List -->
+            <div id="sourcesSection" class="space-y-3">
+              <h4 class="text-md font-bold uppercase tracking-wider opacity-85">Matched Reference Sources</h4>
+              <div id="sourcesList" class="space-y-2.5">
+                <!-- Dynamic sources will be rendered here -->
+                <div class="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-white/5 text-center text-sm opacity-50">
+                  No matches or external reference sources detected.
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+        
+        <!-- RIGHT: Scan History Sidebar (4 cols) -->
+        <div class="lg:col-span-4 space-y-6">
+          <div class="glass-card bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-3xl p-5 shadow-lg shadow-purple-500/5 flex flex-col max-h-[640px]">
+            <h2 class="text-lg font-bold mb-4 flex items-center justify-between">
+              <span class="flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-purple-500"></i>
+                Scan History
+              </span>
+              <span id="historyCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-500 font-bold">0</span>
+            </h2>
+
+            <!-- History Search / Clear -->
+            <div class="mb-3.5 relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs opacity-40"></i>
+              <input type="text" id="historySearch" class="w-full pl-9 pr-4 py-2 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-1 focus:ring-purple-500 text-xs placeholder:opacity-50" placeholder="Search files...">
+            </div>
+
+            <!-- History Items Scroll Container -->
+            <div id="historyListContainer" class="flex-grow overflow-y-auto space-y-3.5 pr-1">
+              <!-- History items will be inserted here -->
+              <div class="text-center py-12 opacity-40 text-sm">
+                <i class="fa-solid fa-box-archive text-2xl mb-2.5 block text-slate-400"></i>
+                No scan logs yet. Check a file to save logs here.
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- PDF GENERATION PROMPT MODAL (Hidden by default) -->
+  <div id="reportModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <!-- Overlay -->
+    <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"></div>
+    
+    <!-- Modal Card -->
+    <div class="relative glass-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl shadow-purple-500/10 transform transition-all duration-300 scale-95 opacity-0" id="reportModalCard">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-500 bg-clip-text text-transparent">PDF Report Configuration</h3>
+        <button id="closeReportModalBtn" class="h-8 w-8 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 flex items-center justify-center text-slate-500 cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs opacity-60 mb-6">Enter academic metadata to generate a comprehensive Plagiarism Report PDF.</p>
+
+      <form id="reportConfigForm" class="space-y-4">
+        <div>
+          <label for="pdfStudentName" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Student Name</label>
+          <div class="relative">
+            <i class="fa-regular fa-user absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+            <input type="text" id="pdfStudentName" required class="w-full pl-11 pr-4 py-2.5 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="Mrunal Kadu">
+          </div>
+        </div>
+
+        <div>
+          <label for="pdfRollNo" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Roll No.</label>
+          <div class="relative">
+            <i class="fa-solid fa-id-card absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+            <input type="text" id="pdfRollNo" required class="w-full pl-11 pr-4 py-2.5 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="10101">
+          </div>
+        </div>
+
+        <div>
+          <label for="pdfReportFileName" class="block text-xs font-bold uppercase tracking-wider opacity-70 mb-1.5">Report File Name</label>
+          <div class="relative">
+            <i class="fa-solid fa-file-pdf absolute left-4 top-1/2 -translate-y-1/2 opacity-40 text-sm"></i>
+            <input type="text" id="pdfReportFileName" required class="w-full pl-11 pr-4 py-2.5 bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all text-sm" placeholder="Plagiarism_Report_Doc.pdf">
+          </div>
+        </div>
+
+        <div class="flex gap-3 justify-end pt-4">
+          <button type="button" id="cancelPdfBtn" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/5 rounded-xl text-sm font-semibold cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-6 py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-xl shadow-lg shadow-purple-500/20 active:scale-98 transition-all cursor-pointer text-sm">
+            <i class="fa-solid fa-download mr-1.5"></i>
+            Download PDF
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DEVELOPED BY FOOTER -->
+  <footer class="w-full py-4 text-center text-xs opacity-75 border-t border-slate-200 dark:border-white/10 mt-auto select-none bg-white/30 dark:bg-slate-900/10 backdrop-blur-xxs">
+    Developed by <span class="animate-heart font-semibold text-rose-500 mx-0.5"><i class="fa-solid fa-heart"></i></span> 
+    <span class="font-extrabold bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 dark:from-purple-400 dark:via-pink-400 dark:to-rose-400 bg-clip-text text-transparent">Mrunal Kadu</span> 
+    <span class="opacity-60">| Departmebnt of Computer Engineering | VIT, Pune</span>
+  </footer>
+
+  <!-- App Frontend Script -->
+  <script src="/app.js"></script>
+</body>
+</html>
